@@ -1,0 +1,15 @@
+# Override para la demo en vivo: se aplica ENCIMA del docker-compose.yml del Hito 13,
+# sin modificarlo (ver iniciar_monitoreo_demo.sh). Cambia solo Grafana:
+#  - puerto del host configurable (3001 por defecto): en la notebook del grupo el 3000
+#    lo usa un Grafana instalado en Windows como servicio, ajeno al proyecto;
+#  - solo escucha en 127.0.0.1;
+#  - permite embeber paneles en la pagina de la demo (allow_embedding) y verlos sin
+#    login con rol Viewer (anonimo, solo lectura). Para editar, entrar como admin.
+services:
+  grafana:
+    ports: !override
+      - "127.0.0.1:${GRAFANA_PUERTO_DEMO:-3001}:3000"
+    environment:
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer

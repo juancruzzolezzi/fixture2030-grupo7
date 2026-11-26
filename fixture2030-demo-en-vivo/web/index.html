@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fixture 2030 · Demo en vivo · Grupo 7</title>
+<link rel="stylesheet" href="fuentes.css">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <span class="marca-titulo">FIXTURE 2030</span>
+    <span class="marca-sub">Demo en vivo · Grupo 7</span>
+  </div>
+  <div class="salud" id="salud" aria-live="polite" title="GET /salud?forzar=true cada 5 s">
+    <span class="pildora" data-base="api"><i></i>API</span>
+  </div>
+  <nav class="enlaces">
+    <a href="http://localhost:8000/docs" target="_blank" rel="noopener">Swagger</a>
+    <a href="http://localhost:3000/d/fixture2030" target="_blank" rel="noopener" id="enlace-grafana">Grafana</a>
+    <a href="http://localhost:9090/targets" target="_blank" rel="noopener" id="enlace-prometheus">Prometheus</a>
+    <button class="boton-chico" id="letra-menos" title="Letra más chica">A−</button>
+    <button class="boton-chico" id="letra-mas" title="Letra más grande (proyector)">A+</button>
+  </nav>
+</header>
+
+<div class="cuerpo">
+  <aside class="menu" id="menu" aria-label="Secciones"></aside>
+  <main id="principal"></main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
