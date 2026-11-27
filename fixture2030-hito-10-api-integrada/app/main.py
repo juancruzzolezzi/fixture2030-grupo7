@@ -19,8 +19,10 @@ from fastapi.responses import JSONResponse
 from app import metricas
 from app.adapters import cassandra_adapter, influx_adapter, iris_adapter, mongo_adapter, neo4j_adapter, redis_adapter
 from app.errors import ErrorDeAplicacion
+from app.routes.carga_routes import router as carga_router
 from app.routes.comentarios_routes import router as comentarios_router
 from app.routes.equipos_routes import equipos_router, jugadores_router
+from app.routes.estadisticas_routes import audiencia_router
 from app.routes.estadisticas_routes import router as estadisticas_router
 from app.routes.partidos_routes import iris_router as iris_entidad_router
 from app.routes.partidos_routes import router as partidos_router
@@ -31,12 +33,21 @@ logger = logging.getLogger("fixture2030.api")
 
 # Hito 13: Prometheus mide cada operacion de los adaptadores que usan las rutas.
 metricas.instrumentar_adaptadores({
-    (mongo_adapter, "mongodb"): ["obtener_equipo", "listar_equipos", "obtener_jugador", "listar_jugadores_de_equipo"],
-    (neo4j_adapter, "neo4j"): ["obtener_partido", "listar_eventos_de_partido", "existe_partido"],
-    (cassandra_adapter, "cassandra"): ["listar_comentarios", "crear_comentario"],
-    (redis_adapter, "redis"): ["obtener_sesion", "obtener_cache_partido", "invalidar_cache_partido"],
-    (influx_adapter, "influxdb"): ["estadisticas_ventana", "estadisticas_agregadas"],
-    (iris_adapter, "iris"): ["obtener_partido_detalle", "cambiar_estado_partido"],
+    # (las de la segunda linea de cada base son las escrituras de las rutas /carga)
+    (mongo_adapter, "mongodb"): ["obtener_equipo", "listar_equipos", "obtener_jugador", "listar_jugadores_de_equipo",
+                                 "incrementar_estadisticas"],
+    (neo4j_adapter, "neo4j"): ["obtener_partido", "listar_eventos_de_partido", "existe_partido",
+                               "alta_partido", "cargar_convocados", "registrar_evento", "borrar_partido"],
+    (cassandra_adapter, "cassandra"): ["listar_comentarios", "crear_comentario",
+                                       "borrar_comentarios_bloque", "borrar_comentarios_de_usuario",
+                                       "crear_comentarios_lote", "borrar_comentarios_de_usuarios"],
+    (redis_adapter, "redis"): ["obtener_sesion", "obtener_cache_partido", "invalidar_cache_partido",
+                               "guardar_cache_partido", "guardar_sesion", "registrar_actividad", "verificar_sesion", "borrar_sesion",
+                               "actividad_lote", "borrar_sesiones_lote"],
+    (influx_adapter, "influxdb"): ["estadisticas_ventana", "estadisticas_agregadas", "estadisticas_por_minuto", "audiencia_por_region",
+                                   "escribir_puntos"],
+    (iris_adapter, "iris"): ["obtener_partido_detalle", "cambiar_estado_partido",
+                             "crear_partido", "registrar_evento", "borrar_partido"],
 })
 
 app = FastAPI(
@@ -56,13 +67,14 @@ async def middleware_request_id(request: Request, call_next):
     (header) y en todas las lineas de log que produce esa request (RNF10)."""
     request_id = str(uuid.uuid4())
     request.state.request_id = request_id
-    inicio = time.monotonic()
+    # perf_counter y no monotonic: en Windows monotonic avanza de a ~15 ms y las duraciones daban 0 o 15.
+    inicio = time.perf_counter()
     try:
         respuesta = await call_next(request)
     except Exception:
-        metricas.registrar_request(request, 500, time.monotonic() - inicio)  # Hito 13
+        metricas.registrar_request(request, 500, time.perf_counter() - inicio)  # Hito 13
         raise
-    duracion_ms = (time.monotonic() - inicio) * 1000
+    duracion_ms = (time.perf_counter() - inicio) * 1000
     metricas.registrar_request(request, respuesta.status_code, duracion_ms / 1000)  # Hito 13
     respuesta.headers["X-Request-Id"] = request_id
     logger.info(
@@ -100,6 +112,8 @@ app.include_router(iris_entidad_router)
 app.include_router(comentarios_router)
 app.include_router(sesiones_router)
 app.include_router(estadisticas_router)
+app.include_router(audiencia_router)
+app.include_router(carga_router)  # escrituras de admin (header X-Token-Carga)
 
 
 # --- Salud (Hito 11) ----------------------------------------------------------
@@ -125,9 +139,9 @@ def _chequear_dependencias(forzar: bool = False) -> dict:
         return _ultimo_chequeo["resultado"]
 
     def medir(funcion):
-        inicio = time.monotonic()
+        inicio = time.perf_counter()
         ok = funcion()
-        return {"estado": "up" if ok else "down", "ms": round((time.monotonic() - inicio) * 1000, 1)}
+        return {"estado": "up" if ok else "down", "ms": round((time.perf_counter() - inicio) * 1000, 1)}
 
     # En paralelo: una base colgada no suma su timeout al de las demas.
     with ThreadPoolExecutor(max_workers=len(_VERIFICADORES)) as pool:

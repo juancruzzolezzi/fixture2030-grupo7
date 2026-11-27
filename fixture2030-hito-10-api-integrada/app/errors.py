@@ -36,6 +36,20 @@ class ErrorDeValidacion(ErrorDeAplicacion):
     tipo = "validacion"
 
 
+class NoAutorizado(ErrorDeAplicacion):
+    """Rutas /carga sin token o con un token que no coincide."""
+
+    status_code = 401
+    tipo = "no_autorizado"
+
+
+class CargaDeshabilitada(ErrorDeAplicacion):
+    """La API no tiene API_TOKEN_CARGA configurado: las rutas /carga no aceptan escrituras."""
+
+    status_code = 503
+    tipo = "carga_deshabilitada"
+
+
 class RecursoNoEncontrado(ErrorDeAplicacion):
     """La fuente respondio, pero el recurso pedido no existe."""
 

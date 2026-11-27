@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from cassandra import OperationTimedOut, ReadTimeout, WriteTimeout
 from cassandra.cluster import Cluster, NoHostAvailable
+from cassandra.concurrent import execute_concurrent_with_args
 from cassandra.query import SimpleStatement
 
 from app.config import settings
@@ -101,3 +102,83 @@ def verificar_conectividad() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+# --- Carga (rutas /carga, solo admin) ----------------------------------------------
+# Siempre por clave de particion completa: se borra una particion entera, nunca con ALLOW FILTERING.
+
+def borrar_comentarios_bloque(partido_id: str, bloque_horario: str) -> None:
+    try:
+        _sesion_activa().execute("DELETE FROM comentarios_por_bloque WHERE partido_id = %s AND bloque_horario = %s",
+                                 (partido_id, bloque_horario))
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"borrar_comentarios_bloque({partido_id},{bloque_horario})")
+
+
+def borrar_comentarios_de_usuario(usuario_id: str) -> None:
+    """Vista por usuario (comentarios_por_usuario): una particion por usuario."""
+    try:
+        _sesion_activa().execute("DELETE FROM comentarios_por_usuario WHERE usuario_id = %s", (usuario_id,))
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"borrar_comentarios_de_usuario({usuario_id})")
+
+# --- Carga masiva (picos de un gol) ---
+# Un pico son cientos de comentarios por segundo en la MISMA particion (partido, bloque). No se usa
+# BATCH: Cassandra avisa a los 5 KB y rechaza a los 50 KB, y un batch no es mas rapido que escribir
+# en paralelo. Se usan sentencias preparadas y execute_concurrent (hasta 64 en vuelo): es la forma
+# recomendada de cargar mucho. Las dos tablas, igual que en crear_comentario.
+_CONCURRENCIA = 64
+_preparadas = {}
+
+
+def _preparada(cql: str):
+    if cql not in _preparadas:
+        _preparadas[cql] = _sesion_activa().prepare(cql)
+    return _preparadas[cql]
+
+
+def _resultado_concurrente(resultados, contexto: str) -> int:
+    ok, primer_error = 0, None
+    for exito, valor in resultados:
+        if exito:
+            ok += 1
+        elif primer_error is None:
+            primer_error = valor
+    if ok == 0 and primer_error is not None:
+        _traducir(primer_error, contexto)
+    return ok
+
+
+def crear_comentarios_lote(partido_id: str, bloque_horario: str, comentarios: list[dict]) -> dict:
+    """Mismo id determinista que crear_comentario (uuid5 de partido|bloque|clave): reintentar un lote no
+    duplica la fila del bloque. Devuelve cuantos entraron en cada tabla."""
+    ahora = datetime.now(timezone.utc)
+    filas = [(c, uuid.uuid5(NAMESPACE_API, f"{partido_id}|{bloque_horario}|{c['clave_idempotencia']}")) for c in comentarios]
+    contexto = f"crear_comentarios_lote({partido_id},{bloque_horario},{len(comentarios)})"
+    try:
+        por_bloque = _preparada(
+            "INSERT INTO comentarios_por_bloque "
+            "(partido_id, bloque_horario, creado_en, comentario_id, usuario_id, usuario_nombre, contenido, estado, likes, reportes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'visible', 0, 0)")
+        por_usuario = _preparada(
+            "INSERT INTO comentarios_por_usuario (usuario_id, creado_en, comentario_id, partido_id, contenido) VALUES (?, ?, ?, ?, ?)")
+        en_bloque = _resultado_concurrente(execute_concurrent_with_args(
+            _sesion_activa(), por_bloque,
+            [(partido_id, bloque_horario, ahora, cid, c["usuario_id"], c["usuario_nombre"], c["contenido"]) for c, cid in filas],
+            concurrency=_CONCURRENCIA, raise_on_first_error=False), contexto)
+        en_usuario = _resultado_concurrente(execute_concurrent_with_args(
+            _sesion_activa(), por_usuario,
+            [(c["usuario_id"], ahora, cid, partido_id, c["contenido"]) for c, cid in filas],
+            concurrency=_CONCURRENCIA, raise_on_first_error=False), contexto)
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, contexto)
+    return {"recibidos": len(comentarios), "en_comentarios_por_bloque": en_bloque, "en_comentarios_por_usuario": en_usuario}
+
+
+def borrar_comentarios_de_usuarios(usuarios: list[str]) -> int:
+    contexto = f"borrar_comentarios_de_usuarios({len(usuarios)})"
+    try:
+        sentencia = _preparada("DELETE FROM comentarios_por_usuario WHERE usuario_id = ?")
+        return _resultado_concurrente(execute_concurrent_with_args(
+            _sesion_activa(), sentencia, [(u,) for u in usuarios], concurrency=_CONCURRENCIA, raise_on_first_error=False), contexto)
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, contexto)

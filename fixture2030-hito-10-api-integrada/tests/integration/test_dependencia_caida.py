@@ -12,6 +12,7 @@ Uso: pytest tests/integration/test_dependencia_caida.py -v -s
 
 import subprocess
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -21,7 +22,8 @@ SERVICIO = "redis"
 
 
 def _docker_compose(*args):
-    subprocess.run(["docker", "compose", *args], cwd=__file__.rsplit("/tests/", 1)[0], check=True, capture_output=True)
+    # Path y no __file__.rsplit("/tests/"): en Windows la ruta viene con "\\" y el corte no encontraba la carpeta.
+    subprocess.run(["docker", "compose", *args], cwd=Path(__file__).resolve().parents[2], check=True, capture_output=True)
 
 
 @pytest.fixture
@@ -46,9 +48,12 @@ def redis_apagado():
 def test_redis_caido_devuelve_503_no_200_vacio(redis_apagado):
     with httpx.Client(base_url=BASE_URL, timeout=5) as cliente:
         r = cliente.get("/sesiones/user-00001")
-    assert r.status_code == 503
+    # 503 si la conexion se rechaza; 504 si queda colgada hasta el timeout (Hito 11). Con Docker Desktop en
+    # Windows el puerto publicado acepta la conexion aunque Redis este parado, asi que suele ser 504.
+    # Lo que se prueba es lo mismo: nunca un 200 vacio, y el error dice que fallo la dependencia.
+    assert r.status_code in (503, 504)
     error = r.json()["error"]
-    assert error["tipo"] == "dependencia_no_disponible"
+    assert error["tipo"] == ("dependencia_no_disponible" if r.status_code == 503 else "timeout_dependencia")
     # Decir "Redis" es un mensaje seguro (nombra el producto, no filtra nada).
     # Lo que no debe aparecer es el detalle tecnico: la excepcion real de
     # redis-py, con su traceback o el texto de conexion, queda solo en el log.

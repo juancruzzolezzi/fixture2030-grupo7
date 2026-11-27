@@ -130,3 +130,62 @@ def verificar_conectividad() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+# --- Carga (rutas /carga, solo admin) ----------------------------------------------
+
+def escribir_puntos(lineas: list[str]) -> int:
+    """Line protocol del modelo del Hito 8 (las lineas las arma el servicio, ya validadas).
+    no_sync: InfluxDB confirma sin esperar a guardar el WAL en disco (~ms en vez de 200-900 ms); el
+    punto se puede leer enseguida. Si InfluxDB se cayera en ese instante se perderia ese minuto: para
+    estadisticas en vivo, que se reescriben cada minuto, es un precio aceptable."""
+    url = f"{settings.influx.url}/api/v3/write_lp"
+    pedido = dict(params={"db": settings.influx.database, "precision": "second", "no_sync": "true"},
+                  headers={"Authorization": f"Bearer {settings.influx.token}"},
+                  content="\n".join(lineas).encode("utf-8"), timeout=settings.influx.timeout_s)
+    contexto = f"escribir_puntos({len(lineas)} lineas)"
+    try:
+        if settings.influx.reusar_cliente:
+            respuesta = _cliente_compartido().post(url, **pedido)
+        else:
+            respuesta = httpx.post(url, **pedido)
+    except httpx.TimeoutException as exc:
+        raise TiempoDeEsperaAgotado("InfluxDB no respondio a tiempo.", detalle_interno=f"{contexto}: {exc!r}") from exc
+    except httpx.HTTPError as exc:
+        raise DependenciaNoDisponible("InfluxDB no esta disponible.", detalle_interno=f"{contexto}: {exc!r}") from exc
+    if respuesta.status_code in (401, 403) or respuesta.status_code >= 500:
+        raise DependenciaNoDisponible("InfluxDB rechazo la escritura.",
+                                      detalle_interno=f"{contexto}: {respuesta.status_code} {respuesta.text}")
+    if respuesta.status_code >= 400:
+        raise ErrorInterno("InfluxDB rechazo las lineas generadas por la API.",
+                           detalle_interno=f"{contexto}: {respuesta.status_code} {respuesta.text}")
+    return len(lineas)
+
+def estadisticas_por_minuto(partido_id: str, equipo_id: str, desde_iso: str, hasta_iso: str) -> list[dict]:
+    """Las muestras son de a un segundo: para un partido entero se resumen por minuto con la regla
+    del Hito 8 (AVG para la muestra, MAX para los contadores acumulados; nunca SUM)."""
+    sql = (
+        "SELECT date_bin(INTERVAL '1 minute', time) AS minuto, AVG(posesion_pct) AS posesion_pct, "
+        "MAX(pases_completados) AS pases_completados, MAX(tiros) AS tiros, COUNT(*) AS muestras "
+        "FROM estadisticas "
+        f"WHERE partido_id = '{partido_id}' AND equipo_id = '{equipo_id}' "
+        f"AND time >= '{desde_iso}' AND time < '{hasta_iso}' "
+        "GROUP BY 1 ORDER BY 1"
+    )
+    return _consultar(sql)
+
+
+def audiencia_por_region(partido_id: str, desde_iso: str, hasta_iso: str) -> list[dict]:
+    """PA5 del Hito 8: pico (MAX) y carga sostenida (AVG) de usuarios conectados por region.
+    Si todavia no se escribio ninguna audiencia, la tabla no existe: es una lista vacia, no un error."""
+    sql = (
+        "SELECT region, MAX(usuarios_conectados) AS pico, AVG(usuarios_conectados) AS promedio, COUNT(*) AS muestras "
+        "FROM audiencia "
+        f"WHERE partido_id = '{partido_id}' AND time >= '{desde_iso}' AND time < '{hasta_iso}' "
+        "GROUP BY region ORDER BY pico DESC"
+    )
+    try:
+        return _consultar(sql)
+    except ErrorInterno as exc:
+        if "audiencia" in str(exc.detalle_interno) and "not found" in str(exc.detalle_interno):
+            return []
+        raise

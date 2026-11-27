@@ -89,6 +89,90 @@ ClassMethod CambiarEstadoPartido(pCodigo As %String, pNuevoEstado As %String) As
     Quit obj.%ToJSON()
 }
 
+/// --- Carga de datos (rutas /carga de la API, solo admin) -----------------------
+/// Igual que el resto de esta clase: la API no arma objetos ni hace UPDATE desde
+/// afuera, llama a estos metodos y las reglas del modelo (%OnBeforeSave, maquina de
+/// estados, eventos inalterables) se evaluan adentro de IRIS. Todos devuelven JSON:
+/// {"ok":1,...} o {"ok":0,"motivo":"...","detalle":"..."}.
+
+/// Alta de un partido: nace Pendiente (lo exige Partido.%OnBeforeSave) y con un
+/// arbitro de rol Principal (se reutiliza si ya existe uno con ese nombre).
+ClassMethod CrearPartidoCarga(pCodigo As %String, pSede As %String, pLocal As %String, pVisitante As %String, pFecha As %String, pArbitro As %String, pNacArbitro As %String) As %String
+{
+    If ##class(Fixture.Partido).CodigoIdxExists(pCodigo) {
+        Quit "{""ok"":0,""motivo"":""ya_existe""}"
+    }
+    Set arbitro = ..ArbitroPrincipal(pArbitro, pNacArbitro, .sc)
+    If $$$ISERR(sc) Quit ..Fallo("invalido", sc)
+    Set p = ##class(Fixture.Partido).%New()
+    Set p.Codigo = pCodigo, p.Sede = pSede, p.Local = pLocal, p.Visitante = pVisitante, p.Arbitro = arbitro
+    If pFecha '= "" Set p.Fecha = pFecha
+    Set sc = p.%Save()
+    If $$$ISERR(sc) Quit ..Fallo("invalido", sc)
+    Quit "{""ok"":1,""estado"":""Pendiente""}"
+}
+
+/// Registra un evento como hijo del partido. El jugador se busca por nombre,
+/// nacionalidad y numero (se crea si no existe). Un partido Finalizado no admite
+/// eventos: lo rechaza Evento.%OnBeforeSave y aca se informa como "finalizado".
+ClassMethod RegistrarEventoCarga(pCodigo As %String, pTipo As %String, pMinuto As %Integer, pJugador As %String, pNacionalidad As %String, pNumero As %Integer, pPosicion As %String) As %String
+{
+    Set partido = ##class(Fixture.Partido).CodigoIdxOpen(pCodigo,, .sc)
+    If '$IsObject(partido) Quit "{""ok"":0,""motivo"":""no_existe""}"
+    If partido.Estado = "Finalizado" Quit "{""ok"":0,""motivo"":""finalizado""}"
+    Set jugador = ..JugadorPorDatos(pJugador, pNacionalidad, pNumero, pPosicion, .sc)
+    If $$$ISERR(sc) Quit ..Fallo("invalido", sc)
+    Set e = ##class(Fixture.Evento).%New()
+    Set e.Tipo = pTipo, e.Minuto = pMinuto, e.Jugador = jugador, e.Partido = partido
+    // %Save(0): guarda solo el evento (el partido y el jugador ya estan guardados).
+    Set sc = e.%Save(0)
+    If $$$ISERR(sc) Quit ..Fallo("invalido", sc)
+    Set obj = {"ok":1}
+    Do obj.%Set("eventos", partido.Eventos.Count())
+    Quit obj.%ToJSON()
+}
+
+/// Baja de un partido: %DeleteId borra tambien sus eventos (relacion padre-hijo).
+ClassMethod BorrarPartidoCarga(pCodigo As %String) As %String
+{
+    If '##class(Fixture.Partido).CodigoIdxExists(pCodigo, .id) {
+        Quit "{""ok"":1,""borrado"":0}"
+    }
+    Set sc = ##class(Fixture.Partido).%DeleteId(id)
+    If $$$ISERR(sc) Quit ..Fallo("invalido", sc)
+    Quit "{""ok"":1,""borrado"":1}"
+}
+
+ClassMethod ArbitroPrincipal(pNombre As %String, pNacionalidad As %String, Output pSC As %Status) As Fixture.Arbitro
+{
+    Set pSC = $$$OK
+    &sql(SELECT TOP 1 ID INTO :id FROM Fixture.Arbitro WHERE Nombre = :pNombre AND Rol = 'Principal')
+    If SQLCODE = 0 Quit ##class(Fixture.Arbitro).%OpenId(id)
+    Set a = ##class(Fixture.Arbitro).%New()
+    Set a.Nombre = pNombre, a.Nacionalidad = pNacionalidad, a.Rol = "Principal"
+    Set pSC = a.%Save()
+    Quit a
+}
+
+ClassMethod JugadorPorDatos(pNombre As %String, pNacionalidad As %String, pNumero As %Integer, pPosicion As %String, Output pSC As %Status) As Fixture.Jugador
+{
+    Set pSC = $$$OK
+    &sql(SELECT TOP 1 ID INTO :id FROM Fixture.Jugador WHERE Nombre = :pNombre AND Nacionalidad = :pNacionalidad AND Numero = :pNumero)
+    If SQLCODE = 0 Quit ##class(Fixture.Jugador).%OpenId(id)
+    Set j = ##class(Fixture.Jugador).%New()
+    Set j.Nombre = pNombre, j.Nacionalidad = pNacionalidad, j.Numero = pNumero, j.Posicion = pPosicion
+    Set pSC = j.%Save()
+    Quit j
+}
+
+ClassMethod Fallo(pMotivo As %String, pSC As %Status) As %String
+{
+    Set obj = {"ok":0}
+    Do obj.%Set("motivo", pMotivo)
+    Do obj.%Set("detalle", $System.Status.GetErrorText(pSC))
+    Quit obj.%ToJSON()
+}
+
 /// Carga en IRIS los mismos partidos que Neo4j/Cassandra/Redis/InfluxDB, con el
 /// mismo codigo F2030-NNN (devolucion del Hito 10: antes IRIS solo tenia M00x).
 /// Pasa por las reglas del modelo: nace Pendiente, CambiarEstado, eventos antes

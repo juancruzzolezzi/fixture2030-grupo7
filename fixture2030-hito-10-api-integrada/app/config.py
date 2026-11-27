@@ -76,6 +76,13 @@ class IrisConfig:
 
 
 @dataclass(frozen=True)
+class CargaConfig:
+    # Rutas /carga (solo admin): el cliente manda este token en el header X-Token-Carga.
+    # Sin valor en el .env, la carga queda deshabilitada (503) y la API sigue siendo de solo lectura.
+    token: str = _env("API_TOKEN_CARGA", "")
+
+
+@dataclass(frozen=True)
 class Settings:
     mongo: MongoConfig = MongoConfig()
     neo4j: Neo4jConfig = Neo4jConfig()
@@ -83,6 +90,7 @@ class Settings:
     redis: RedisConfig = RedisConfig()
     influx: InfluxConfig = InfluxConfig()
     iris: IrisConfig = IrisConfig()
+    carga: CargaConfig = CargaConfig()
 
 
 settings = Settings()

@@ -46,3 +46,24 @@ def agregacion(
     return AgregacionEstadistica(
         partido_id=codigo, equipo_id=equipo_id, campo=campo, funcion=funcion, desde=desde, hasta=hasta, valor=valor
     )
+
+@router.get(
+    "/por-minuto",
+    summary="Serie de un equipo resumida por minuto: AVG de la posesion, MAX de los contadores (date_bin)",
+    responses={400: {"model": RespuestaError}},
+)
+def por_minuto(codigo: str, equipo_id: str = Query(...), desde: str = Query(...), hasta: str = Query(...)):
+    items = estadisticas_service.por_minuto(codigo, equipo_id, desde, hasta)
+    return {"partido_id": codigo, "equipo_id": equipo_id, "desde": desde, "hasta": hasta, "items": items}
+
+
+audiencia_router = APIRouter(prefix="/partidos/{codigo}/audiencia", tags=["Estadisticas temporales (InfluxDB)"])
+
+
+@audiencia_router.get(
+    "",
+    summary="Audiencia por region en una ventana: pico (MAX) y carga sostenida (AVG) de usuarios conectados",
+    responses={400: {"model": RespuestaError}},
+)
+def audiencia(codigo: str, desde: str = Query(...), hasta: str = Query(...)):
+    return {"partido_id": codigo, "desde": desde, "hasta": hasta, "items": estadisticas_service.audiencia(codigo, desde, hasta)}

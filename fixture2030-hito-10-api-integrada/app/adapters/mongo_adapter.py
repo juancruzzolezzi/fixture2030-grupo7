@@ -7,7 +7,7 @@ Reutiliza el modelo documental del Hito 4: colecciones `equipos` y
 `jugadores`, _id = codigo de negocio (p.ej. "ARG", "ARG-10").
 """
 
-from pymongo import MongoClient
+from pymongo import MongoClient, UpdateOne
 from pymongo.errors import NetworkTimeout, PyMongoError, ServerSelectionTimeoutError
 
 from app.config import settings
@@ -94,3 +94,18 @@ def verificar_conectividad() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+# --- Carga (rutas /carga, solo admin) ----------------------------------------------
+
+def incrementar_estadisticas(incrementos: dict[str, dict[str, int]]) -> dict:
+    """$inc en jugadores.estadisticas (bulkWrite, un updateOne por jugador). Los campos ya vienen
+    validados por el servicio. Devuelve cuantos se encontraron y cuales no existen."""
+    try:
+        ids = list(incrementos)
+        existentes = {d["_id"] for d in _db().jugadores.find({"_id": {"$in": ids}}, {"_id": 1})}
+        operaciones = [UpdateOne({"_id": j}, {"$inc": {f"estadisticas.{k}": v for k, v in campos.items()}})
+                       for j, campos in incrementos.items() if j in existentes and campos]
+        modificados = _db().jugadores.bulk_write(operaciones, ordered=False).modified_count if operaciones else 0
+        return {"modificados": modificados, "no_encontrados": sorted(set(ids) - existentes)}
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"incrementar_estadisticas({len(incrementos)} jugadores)")

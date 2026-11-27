@@ -108,3 +108,30 @@ def verificar_conectividad() -> bool:
     except Exception:  # noqa: BLE001
         _conexion, _irispy = None, None  # que el proximo intento reconecte
         return False
+
+# --- Carga (rutas /carga, solo admin) ----------------------------------------------
+# Igual que el resto del adaptador: se llama a metodos de Fixture.ApiSupport y las reglas
+# del modelo (nace Pendiente, eventos inalterables, Finalizado no admite eventos) corren en IRIS.
+
+def _carga(metodo: str, contexto: str, *argumentos) -> dict:
+    try:
+        crudo = _llamar("Fixture.ApiSupport", metodo, *argumentos)
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, contexto)
+    try:
+        return json.loads(crudo)
+    except ValueError as exc:
+        raise ErrorInterno("IRIS devolvio un JSON no interpretable.", detalle_interno=str(exc)) from exc
+
+
+def crear_partido(codigo: str, sede: str, local: str, visitante: str, fecha: str, arbitro: str, nacionalidad_arbitro: str) -> dict:
+    return _carga("CrearPartidoCarga", f"crear_partido({codigo})", codigo, sede, local, visitante, fecha, arbitro, nacionalidad_arbitro)
+
+
+def registrar_evento(codigo: str, tipo: str, minuto: int, jugador: str, nacionalidad: str, numero: int, posicion: str) -> dict:
+    return _carga("RegistrarEventoCarga", f"registrar_evento({codigo},{tipo},{minuto})",
+                  codigo, tipo, minuto, jugador, nacionalidad, numero, posicion)
+
+
+def borrar_partido(codigo: str) -> dict:
+    return _carga("BorrarPartidoCarga", f"borrar_partido({codigo})", codigo)

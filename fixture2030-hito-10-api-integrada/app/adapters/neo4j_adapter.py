@@ -97,3 +97,73 @@ def verificar_conectividad() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+# --- Carga (rutas /carga, solo admin) ----------------------------------------------
+# Mismo modelo del Hito 5. MERGE por clave de negocio: repetir la misma carga no duplica (RF19).
+
+def alta_partido(codigo: str, d: dict) -> None:
+    consulta = """
+    MERGE (a:Equipo {codigo: $a}) ON CREATE SET a.nombre = $a_nombre, a.confederacion = $a_conf
+    MERGE (b:Equipo {codigo: $b}) ON CREATE SET b.nombre = $b_nombre, b.confederacion = $b_conf
+    MERGE (s:Sede {codigo: $sede}) ON CREATE SET s.nombre = $sede_nombre, s.ciudad = $sede_ciudad, s.pais = $sede_pais
+    MERGE (p:Partido {codigo: $codigo})
+    SET p.fecha = date($fecha), p.fase = $fase, p.grupo = $grupo
+    MERGE (p)-[:SE_JUEGA_EN]->(s)
+    MERGE (a)-[ra:DISPUTA]->(p) SET ra.condicion = 'A'
+    MERGE (b)-[rb:DISPUTA]->(p) SET rb.condicion = 'B'
+    """
+    try:
+        with _driver_activo().session() as sesion:
+            sesion.run(consulta, codigo=codigo, **d).consume()
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"alta_partido({codigo})")
+
+
+def cargar_convocados(codigo: str, jugadores: list[dict]) -> int:
+    """Los jugadores ya existentes no se pisan (ON CREATE): el dato maestro es el de MongoDB."""
+    consulta = """
+    UNWIND $jugadores AS j
+    MERGE (x:Jugador {codigo: j.codigo})
+      ON CREATE SET x.nombre = j.nombre, x.apellido = j.apellido, x.dorsal = j.dorsal, x.posicion = j.posicion
+    WITH x, j
+    MATCH (e:Equipo {codigo: j.equipo})
+    MERGE (x)-[:PERTENECE_A]->(e)
+    RETURN count(x) AS n
+    """
+    try:
+        with _driver_activo().session() as sesion:
+            return sesion.run(consulta, jugadores=jugadores).single()["n"]
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"cargar_convocados({codigo})")
+
+
+def registrar_evento(codigo: str, evento_codigo: str, tipo: str, minuto: int, jugador_codigo: str, sale_codigo: str | None) -> bool:
+    """False si no existe el partido o el jugador (la ruta responde 404)."""
+    consulta = """
+    MATCH (p:Partido {codigo: $codigo}), (j:Jugador {codigo: $jugador})
+    MERGE (ev:Evento {codigo: $evento})
+    SET ev.tipo = $tipo, ev.minuto = $minuto, ev.sale = $sale
+    MERGE (ev)-[:OCURRE_EN]->(p)
+    MERGE (j)-[:PROTAGONIZA]->(ev)
+    RETURN count(ev) AS n
+    """
+    try:
+        with _driver_activo().session() as sesion:
+            registro = sesion.run(consulta, codigo=codigo, jugador=jugador_codigo, evento=evento_codigo, tipo=tipo,
+                                  minuto=minuto, sale=sale_codigo).single()
+            return bool(registro and registro["n"])
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"registrar_evento({codigo},{evento_codigo})")
+
+
+def borrar_partido(codigo: str) -> dict:
+    """Borra los eventos del partido y el partido. Equipos, sede y jugadores quedan (los usan otros partidos)."""
+    try:
+        with _driver_activo().session() as sesion:
+            eventos = sesion.run("MATCH (ev:Evento)-[:OCURRE_EN]->(:Partido {codigo: $codigo}) "
+                                 "DETACH DELETE ev RETURN count(ev) AS n", codigo=codigo).single()["n"]
+            partido = sesion.run("MATCH (p:Partido {codigo: $codigo}) DETACH DELETE p RETURN count(p) AS n",
+                                 codigo=codigo).single()["n"]
+            return {"eventos_borrados": eventos, "partido_borrado": partido > 0}
+    except Exception as exc:  # noqa: BLE001
+        _traducir(exc, f"borrar_partido({codigo})")

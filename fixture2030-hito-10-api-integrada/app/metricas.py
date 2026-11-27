@@ -111,8 +111,8 @@ def actualizar_salud(dependencias: dict) -> None:
         DB_CHEQUEO.labels(database).set(resultado["ms"] / 1000)
 
 
-def contar_comentario(partido_id: str) -> None:
-    COMENTARIOS_CREADOS.labels(partido_id if _PATRON_PARTIDO.match(partido_id) else "otro").inc()
+def contar_comentario(partido_id: str, cantidad: int = 1) -> None:
+    COMENTARIOS_CREADOS.labels(partido_id if _PATRON_PARTIDO.match(partido_id) else "otro").inc(cantidad)
 
 
 def exportar() -> bytes:

@@ -39,3 +39,14 @@ def agregacion(partido_id: str, equipo_id: str, desde: str, hasta: str, campo: s
     influx_adapter.validar_agregacion(campo, funcion)
     filas = influx_adapter.estadisticas_agregadas(partido_id, equipo_id, desde, hasta, campo, funcion)
     return filas[0] if filas else None
+
+def por_minuto(partido_id: str, equipo_id: str, desde: str, hasta: str) -> list[dict]:
+    _validar_ventana(partido_id, equipo_id, desde, hasta)
+    return influx_adapter.estadisticas_por_minuto(partido_id, equipo_id, desde, hasta)
+
+
+def audiencia(partido_id: str, desde: str, hasta: str) -> list[dict]:
+    influx_adapter.validar_identificador(partido_id, "partido_id")
+    if _parsear_fecha(desde, "desde") >= _parsear_fecha(hasta, "hasta"):
+        raise ErrorDeValidacion("desde debe ser anterior a hasta.")
+    return influx_adapter.audiencia_por_region(partido_id, desde, hasta)

@@ -113,6 +113,29 @@ Para el monitoreo (ver `fixture2030-hito-13-monitoreo/`):
   --maxmemory-policy volatile-lru`, la configuración que el Hito 7 define y el
   compose integrado no tenía.
 
+## Cambios para la demo en vivo (rutas de carga)
+
+La demo en vivo (`../fixture2030-demo-en-vivo/`) simula partidos completos. Para que no
+escriba en las bases por fuera de la API, se agregaron **rutas de carga solo para admin**
+(`/carga/...`, header `X-Token-Carga`), detalladas en `docs/contratos_y_errores.md`:
+
+- Cada ruta termina en el adaptador de **una** base, como las lecturas, y queda medida en
+  Prometheus (`database_operations_total` cuenta tambien las escrituras).
+- IRIS: tres metodos nuevos en `Fixture.ApiSupport` (`CrearPartidoCarga`,
+  `RegistrarEventoCarga`, `BorrarPartidoCarga`). Las reglas del modelo siguen corriendo adentro
+  de IRIS. **Hay que recompilar las clases**: `docker exec -i h10-iris iris session IRIS -U USER < scripts/iris/compilar.txt`.
+- InfluxDB: la escritura usa `no_sync` (confirma sin esperar el WAL; el punto se lee ~1 s despues).
+- `.env`: nueva variable `API_TOKEN_CARGA` (ver `.env.example`). Vacia = carga deshabilitada.
+- Rutas por lotes para la carga masiva de un partido (comentarios, sesiones, audiencia) y dos
+  lecturas nuevas de InfluxDB (`/estadisticas/por-minuto` y `/audiencia`). Medido: un lote de 1.000
+  comentarios tarda ~330 ms (~3.000 comentarios/s, 10 veces el pico de 300/s proyectado en el Hito 6).
+- Pruebas: `tests/integration/test_carga.py` (12 pruebas, con un partido propio que se borra al
+  terminar). Ademas se corrigieron dos pruebas que fallaban en Windows: `test_dependencia_caida.py`
+  armaba la carpeta con `"/"` y esperaba solo 503 (desde el Hito 11 un Redis colgado da 504).
+- La API mide la duracion de cada request con `perf_counter` (en Windows `monotonic` salta de a ~15 ms).
+- `scripts/sembrar_datos.sh` elige un Python que funcione (en Windows `python` puede ser el
+  acceso directo de la Microsoft Store).
+
 ## Estructura
 
 ```
@@ -151,8 +174,10 @@ docs/                    casos de uso, arquitectura, contratos, conectividad, pr
   de cada fuente ya se midió en su propio hito (Cassandra en el Hito 6,
   InfluxDB en el Hito 8). Este hito mide latencia de la capa HTTP, no
   throughput de escritura masiva.
-- La API no tiene autenticación propia: ningún endpoint la requiere, igual
-  que ninguna de las seis bases la tiene configurada en su ambiente local.
+- La API no tiene autenticación de usuarios: las lecturas son públicas, igual
+  que ninguna de las seis bases tiene usuarios configurados en su ambiente local.
+  Solo las rutas `/carga` piden un token compartido (`X-Token-Carga`); no es un
+  sistema de usuarios, es lo minimo para que no escriba cualquiera.
 - Hito 12: el adaptador de InfluxDB usa un solo cliente HTTP con pool de
   conexiones (`INFLUX_REUSAR_CLIENTE=1`). Con `0` vuelve a crear un cliente
   por consulta, como antes. La medición está en `../fixture2030-hito-12-carga-optimizacion/`.

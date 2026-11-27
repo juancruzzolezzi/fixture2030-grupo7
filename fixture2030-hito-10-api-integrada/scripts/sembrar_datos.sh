@@ -15,9 +15,18 @@ set -a; source <(tr -d '\r' < .env); set +a
 
 echo "=== MongoDB ==="
 docker exec h10-mongodb mongosh --quiet --eval "db.runCommand({ping:1})" >/dev/null
-# En Windows el comando suele ser "python" y el venv usa Scripts/ en vez de bin/.
-if python3 --version >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
-[ -d .venv_seed ] || "$PYTHON" -m venv .venv_seed
+# Se elige un Python que ande de verdad: en Windows "python" y "python3" pueden ser el acceso
+# directo de la Microsoft Store ("Python was not found"), que no es Python. Primero el venv de la
+# API (activado o no), despues el lanzador "py" de Windows y por ultimo python3/python.
+PYTHON=""
+for candidato in "${VIRTUAL_ENV:+$VIRTUAL_ENV/bin/python}" "${VIRTUAL_ENV:+$VIRTUAL_ENV/Scripts/python.exe}" \
+                 .venv/bin/python .venv/Scripts/python.exe "py -3" python3 python; do
+  [ -n "$candidato" ] || continue
+  if $candidato -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >/dev/null 2>&1; then PYTHON="$candidato"; break; fi
+done
+[ -n "$PYTHON" ] || { echo "ERROR: no hay un Python 3.9+ que funcione (crear el venv: ver el README)"; exit 1; }
+echo "Python para la siembra de MongoDB: $PYTHON"
+[ -d .venv_seed ] || $PYTHON -m venv .venv_seed
 if [ -x .venv_seed/bin/python ]; then SEED_PY=.venv_seed/bin/python; else SEED_PY=.venv_seed/Scripts/python.exe; fi
 "$SEED_PY" -m pip install -q pymongo >/dev/null
 "$SEED_PY" scripts/mongo/generate_and_load.py

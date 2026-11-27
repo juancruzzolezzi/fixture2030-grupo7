@@ -615,8 +615,10 @@ SELECT equipo_id, AVG(posesion_pct) AS valor FROM estadisticas WHERE ... GROUP B
       {
         titulo: "Transición válida: EnJuego → Finalizado", metodo: "PATCH", ruta: `/partidos/${PARTIDO}/estado`, cuerpo: () => ({ nuevo_estado: "Finalizado" }), esperado: [200],
         modifica: true, opcional: true,
-        explica: "Cambia el dato de verdad. Solo si lo piden; después usar el paso siguiente para dejarlo como estaba.",
-        render: (r) => ficha([["Antes", r.json.estado_anterior], ["Ahora", r.json.estado_actual]]),
+        explica: "Cambia el dato de verdad. Después de mostrarlo, la demo deja F2030-006 otra vez EnJuego sola (restaura IRIS), así los otros flujos no se rompen.",
+        render: (r) => h("div", {}, ficha([["Antes", r.json.estado_anterior], ["Ahora", r.json.estado_actual]]),
+          h("p", { class: "explica", style: "margin:.5rem 0 0" }, "Restaurando IRIS en segundo plano (F2030-006 vuelve a EnJuego)…")),
+        despues: () => { control("iris/restaurar"); },
       },
       {
         titulo: "Restaurar los partidos de IRIS", control: "iris/restaurar", esperado: ["ok"], modifica: true, opcional: true,
@@ -975,6 +977,18 @@ function renderPreparacion() {
     const caidos = (est?.h10 || []).filter((c) => !c.arriba);
     filas.push(fila(est && !caidos.length ? "ok" : "mal", "Los seis contenedores del Hito 10 están corriendo",
       caidos.length ? "Abajo: " + caidos.map((c) => `${c.nombre} (${c.estado})`).join(", ") + ". En el Hito 10: docker compose up -d" : (est?.h10 || []).map((c) => c.nombre.replace("h10-", "")).join(" · ")));
+    const h9 = est?.iris_h9;
+    filas.push(h9?.arriba
+      ? fila("mal", "El IRIS del Hito 9 está corriendo", "fixture2030-iris ocupa el puerto 1972 que necesita el IRIS del Hito 10. Detenerlo no borra nada.",
+        botonArreglo("Detener IRIS del Hito 9", "iris-h9/detener"))
+      : fila("ok", "El IRIS del Hito 9 no ocupa el puerto 1972", h9 && h9.estado !== "no existe" ? `fixture2030-iris: ${h9.estado}` : null));
+    const simu = await pedir("/control/admin/yo");
+    const simuOk = simu.status === 200 && simu.json.configurado && simu.json.carga;
+    filas.push(fila(simuOk ? "ok" : "mal", "Simulador de partidos (fixture) listo",
+      simu.status !== 200 ? `No está: ${simu.json?.detalle || simu.json?.mensaje || simu.status}.`
+        : !simu.json.carga ? "Falta API_TOKEN_CARGA en el .env del Hito 10 (la API no acepta escrituras de carga): ver su .env.example y reiniciar la API."
+          : !simu.json.configurado ? "Falta DEMO_ADMIN_CLAVE en fixture2030-demo-en-vivo/.env."
+            : "Escribe por las rutas /carga de la API. Clave de admin en fixture2030-demo-en-vivo/.env."));
     filas.push(fila(vivo.status === 200 ? "ok" : "mal", "La API responde en el puerto 8000", vivo.status === 200 ? null : "En el Hito 10: bash scripts/iniciar_api.sh (en su propia terminal)"));
     const deps = salud.json?.dependencias || {};
     const abajo = Object.entries(deps).filter(([, d]) => d.estado !== "up").map(([k]) => k);
@@ -1051,41 +1065,50 @@ function renderPreparacion() {
 
 // --- Navegacion, salud y arranque ------------------------------------------------
 
+// El fixture (tecla F) va arriba y fuera de la numeracion: las teclas 0-9 siguen siendo las mismas.
 const SECCIONES = [
+  { id: "fixture", titulo: "Fixture 2030", sub: "Simulador en vivo", tecla: "F", render: renderFixture },
+  { id: "endpoints", titulo: "Endpoints de la API", sub: "Para qué sirve cada uno", tecla: "E", render: renderEndpoints },
   { id: "preparacion", titulo: "Preparación", render: renderPreparacion },
   { id: "partido", titulo: "Un partido, seis bases", render: renderPartido },
   ...["mongodb", "neo4j", "cassandra", "redis", "influxdb", "iris"].map((id) => ({ id, titulo: FLUJOS[id].menu, base: id, render: () => renderFlujo(id) })),
   { id: "monitoreo", titulo: "Monitoreo", base: "monitoreo", render: renderMonitoreo, separada: true },
   { id: "falla", titulo: "Falla controlada", base: "redis", render: () => renderFlujo("falla") },
 ];
-let actual = location.hash.slice(1) || "preparacion";
+const NUMERADAS = SECCIONES.filter((x) => !x.tecla);
+let actual = location.hash.slice(1) || "fixture";
 
 function pintarMenu() {
   const menu = document.querySelector("#menu");
-  menu.replaceChildren(...SECCIONES.flatMap((sec, i) => {
+  const enCurso = actual.startsWith("vivo/") ? "fixture" : actual;
+  menu.replaceChildren(...SECCIONES.flatMap((sec) => {
+    const n = NUMERADAS.indexOf(sec);
     const res = Object.values(RESULTADOS[sec.id] || {});
     const marca = res.length ? h("span", { class: "resultado", title: "pasos bien / ejecutados" }, res.every((x) => x.ok) ? `✓ ${res.length}` : `✗ ${res.filter((x) => !x.ok).length}`) : null;
-    const boton = h("button", { "aria-current": sec.id === actual ? "true" : "false", onclick: () => ir(sec.id) },
-      h("span", { class: "tecla" }, String(i)), sec.base ? h("span", { class: "marca-base", style: `background:${BASES[sec.base].color}` }) : null,
-      h("span", {}, sec.titulo, sec.base && sec.id !== "falla" && sec.id !== "monitoreo" ? h("small", { style: "display:block;font-size:.72rem;opacity:.7" }, BASES[sec.base].nombre) : null), marca);
-    return sec.separada || i === 2 ? [h("hr"), boton] : [boton];
+    const boton = h("button", { "aria-current": sec.id === enCurso ? "true" : "false", onclick: () => ir(sec.id) },
+      h("span", { class: "tecla" }, sec.tecla || String(n)), sec.base ? h("span", { class: "marca-base", style: `background:${BASES[sec.base].color}` }) : null,
+      h("span", {}, sec.titulo, sec.sub || (sec.base && sec.id !== "falla" && sec.id !== "monitoreo") ? h("small", { style: "display:block;font-size:.72rem;opacity:.7" }, sec.sub || BASES[sec.base].nombre) : null), marca);
+    return sec.separada || n === 0 || n === 2 ? [h("hr"), boton] : [boton];  // (Fixture y Endpoints van arriba, sin numero)
   }));
 }
 function ir(id) {
-  const sec = SECCIONES.find((x) => x.id === id) || SECCIONES[0];
-  actual = sec.id;
+  // "vivo/F2030-101" es la vista de un partido del fixture (no tiene entrada propia en el menu).
+  const vivo = /^vivo\/F2030-\d{3}$/.test(id || "");
+  const sec = vivo ? null : SECCIONES.find((x) => x.id === id) || SECCIONES[0];
+  actual = vivo ? id : sec.id;
   limpiezas.forEach((f) => f());
   limpiezas = [];
-  history.replaceState(null, "", "#" + sec.id);
-  document.querySelector("#principal").replaceChildren(sec.render());
+  history.replaceState(null, "", "#" + actual);
+  document.querySelector("#principal").replaceChildren(vivo ? renderVivo(id.slice(5)) : sec.render());
   pintarMenu();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", () => { if (location.hash.slice(1) !== actual) ir(location.hash.slice(1)); });
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
-  const n = Number(e.key);
-  if (e.key.length === 1 && n >= 0 && n < SECCIONES.length) ir(SECCIONES[n].id);
+  if (e.target.matches("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "f" || e.key === "F") return ir("fixture");
+  if (e.key === "e" || e.key === "E") return ir("endpoints");
+  if (/^\d$/.test(e.key) && Number(e.key) < NUMERADAS.length) ir(NUMERADAS[Number(e.key)].id);
 });
 
 
@@ -1100,20 +1123,28 @@ aplicarTam();
 const ORDEN = ["mongodb", "neo4j", "cassandra", "redis", "influxdb", "iris"];
 const barra = document.querySelector("#salud");
 const pildoras = { api: barra.querySelector('[data-base="api"]') };
-// Sin milisegundos: la API los mide con time.monotonic, que en Windows salta de a ~15 ms.
-for (const b of ORDEN) { pildoras[b] = h("span", { class: "pildora", "data-base": b }, h("i"), BASES[b].nombre); barra.append(pildoras[b]); }
+// Con el tiempo del chequeo de cada base (la API lo mide con perf_counter).
+const msPildora = {};
+for (const b of ORDEN) {
+  msPildora[b] = h("small");
+  pildoras[b] = h("span", { class: "pildora", "data-base": b }, h("i"), BASES[b].nombre, msPildora[b]);
+  barra.append(pildoras[b]);
+}
 async function salud() {
   const r = await llamar("GET", "/salud?forzar=true");
   pildoras.api.dataset.estado = r.status === 200 ? "up" : "down";
   for (const b of ORDEN) {
     const d = r.json?.dependencias?.[b];
     pildoras[b].dataset.estado = d ? d.estado : "";
-    pildoras[b].title = d ? `${BASES[b].nombre}: ${d.estado}` : "sin datos (¿la API está levantada?)";
+    msPildora[b].textContent = d && d.estado === "up" ? fmtMs(d.ms) : "";
+    pildoras[b].title = d ? `${BASES[b].nombre}: ${d.estado} (${fmtMs(d.ms)})` : "sin datos (¿la API está levantada?)";
   }
 }
 salud();
 setInterval(salud, 5000);
 // Enlaces de monitoreo (URL segun servidor.py) y atenuados si el Hito 13 no esta levantado.
+actualizarAdmin(); // fixture.js: sesion de admin (en Redis) para el simulador de partidos
+setInterval(actualizarAdmin, 60000);
 configLista.then(() => {
   document.querySelector("#enlace-grafana").href = `${CONFIG.grafana}/d/fixture2030/fixture2030?orgId=1&refresh=15s`;
   document.querySelector("#enlace-prometheus").href = `${CONFIG.prometheus}/targets`;

@@ -669,6 +669,1355 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /partidos/{codigo}/estadisticas/por-minuto:
+    get:
+      tags:
+      - Estadisticas temporales (InfluxDB)
+      summary: 'Serie de un equipo resumida por minuto: AVG de la posesion, MAX de
+        los contadores (date_bin)'
+      operationId: por_minuto_partidos__codigo__estadisticas_por_minuto_get
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: equipo_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Equipo Id
+      - name: desde
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Desde
+      - name: hasta
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Hasta
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /partidos/{codigo}/audiencia:
+    get:
+      tags:
+      - Estadisticas temporales (InfluxDB)
+      summary: 'Audiencia por region en una ventana: pico (MAX) y carga sostenida
+        (AVG) de usuarios conectados'
+      operationId: audiencia_partidos__codigo__audiencia_get
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: desde
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Desde
+      - name: hasta
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Hasta
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}:
+    put:
+      tags:
+      - 'Carga (admin): Neo4j'
+      summary: 'Alta del partido en el grafo: equipos, sede y relaciones (MERGE)'
+      operationId: alta_partido_grafo_carga_partidos__codigo__put
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AltaPartidoRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - 'Carga (admin): Neo4j'
+      summary: Borrar el partido y sus eventos del grafo
+      operationId: borrar_partido_grafo_carga_partidos__codigo__delete
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/convocados:
+    put:
+      tags:
+      - 'Carga (admin): Neo4j'
+      summary: 'Convocados del partido: (:Jugador)-[:PERTENECE_A]->(:Equipo), con
+        el _id de MongoDB'
+      operationId: cargar_convocados_carga_partidos__codigo__convocados_put
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvocadosRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/eventos/{evento_codigo}:
+    put:
+      tags:
+      - 'Carga (admin): Neo4j'
+      summary: 'Registrar un evento: (:Jugador)-[:PROTAGONIZA]->(:Evento)-[:OCURRE_EN]->(:Partido)
+        (idempotente)'
+      operationId: registrar_evento_grafo_carga_partidos__codigo__eventos__evento_codigo__put
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: evento_codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Evento Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoGrafoRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/entidad-compleja:
+    put:
+      tags:
+      - 'Carga (admin): IRIS'
+      summary: 'Alta del objeto Partido en IRIS: nace Pendiente, con su arbitro principal'
+      operationId: alta_partido_entidad_carga_partidos__codigo__entidad_compleja_put
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AltaEntidadRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Conflict
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - 'Carga (admin): IRIS'
+      summary: Borrar el objeto Partido (borra tambien sus eventos)
+      operationId: borrar_partido_entidad_carga_partidos__codigo__entidad_compleja_delete
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/entidad-compleja/eventos:
+    post:
+      tags:
+      - 'Carga (admin): IRIS'
+      summary: Agregar un evento como hijo del objeto Partido (409 si esta Finalizado)
+      operationId: registrar_evento_entidad_carga_partidos__codigo__entidad_compleja_eventos_post
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoEntidadRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Conflict
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/estadisticas:
+    post:
+      tags:
+      - 'Carga (admin): InfluxDB'
+      summary: Escribir puntos de estadisticas (line protocol; el mismo punto se pisa,
+        no se duplica)
+      operationId: escribir_estadisticas_carga_partidos__codigo__estadisticas_post
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstadisticasCargaRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/jugadores/estadisticas:
+    post:
+      tags:
+      - 'Carga (admin): MongoDB'
+      summary: Sumar a las estadisticas de los jugadores ($inc en un bulkWrite; negativos
+        para deshacer)
+      operationId: incrementar_estadisticas_carga_jugadores_estadisticas_post
+      parameters:
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncrementosRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/cache:
+    put:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: Guardar la cache del partido (SET ... EX ttl_s)
+      operationId: guardar_cache_carga_partidos__codigo__cache_put
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CacheCargaRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/sesiones/{usuario_id}:
+    put:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: Crear una sesion (Hash + EXPIRE; el token se guarda hasheado)
+      operationId: guardar_sesion_carga_sesiones__usuario_id__put
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SesionCargaRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: Cerrar una sesion (DEL)
+      operationId: borrar_sesion_carga_sesiones__usuario_id__delete
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/sesiones/{usuario_id}/actividad:
+    post:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: 'Registrar actividad: suma una pagina y renueva los 30 min (vencimiento
+        deslizante)'
+      operationId: registrar_actividad_carga_sesiones__usuario_id__actividad_post
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/sesiones/{usuario_id}/verificar:
+    post:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: Verificar el token de una sesion; si es valido, la renueva
+      operationId: verificar_sesion_carga_sesiones__usuario_id__verificar_post
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificarSesionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/comentarios:
+    delete:
+      tags:
+      - 'Carga (admin): Cassandra'
+      summary: 'Borrar una particion de comentarios: (partido_id, bloque_horario)
+        completa'
+      operationId: borrar_comentarios_bloque_carga_partidos__codigo__comentarios_delete
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: bloque_horario
+        in: query
+        required: true
+        schema:
+          type: string
+          description: AAAAMMDDHHmm
+          title: Bloque Horario
+        description: AAAAMMDDHHmm
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/usuarios/{usuario_id}/comentarios:
+    delete:
+      tags:
+      - 'Carga (admin): Cassandra'
+      summary: Borrar la vista por usuario de sus comentarios (particion de comentarios_por_usuario)
+      operationId: borrar_comentarios_de_usuario_carga_usuarios__usuario_id__comentarios_delete
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/comentarios/lote:
+    post:
+      tags:
+      - 'Carga (admin): Cassandra'
+      summary: 'Muchos comentarios en una particion (partido, bloque): sentencias
+        preparadas en paralelo, en las dos tablas'
+      operationId: comentarios_lote_carga_partidos__codigo__comentarios_lote_post
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: bloque_horario
+        in: query
+        required: true
+        schema:
+          type: string
+          description: AAAAMMDDHHmm
+          title: Bloque Horario
+        description: AAAAMMDDHHmm
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComentariosLoteRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/usuarios/comentarios/borrar:
+    post:
+      tags:
+      - 'Carga (admin): Cassandra'
+      summary: Borrar la vista por usuario de muchos usuarios (una particion por usuario,
+        en paralelo)
+      operationId: borrar_comentarios_de_usuarios_carga_usuarios_comentarios_borrar_post
+      parameters:
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuariosLoteRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/sesiones/actividad:
+    post:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: 'Actividad de muchos usuarios en un pipeline: crea la sesion si no
+        existe, suma una pagina y renueva el TTL'
+      operationId: actividad_lote_carga_sesiones_actividad_post
+      parameters:
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuariosLoteRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/sesiones/borrar:
+    post:
+      tags:
+      - 'Carga (admin): Redis'
+      summary: Cerrar muchas sesiones (DEL de a 500 claves)
+      operationId: borrar_sesiones_lote_carga_sesiones_borrar_post
+      parameters:
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuariosLoteRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /carga/partidos/{codigo}/audiencia:
+    post:
+      tags:
+      - 'Carga (admin): InfluxDB'
+      summary: Escribir usuarios conectados por region (tabla audiencia del Hito 8)
+      operationId: escribir_audiencia_carga_partidos__codigo__audiencia_post
+      parameters:
+      - name: codigo
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Codigo
+      - name: x-token-carga
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Token de carga (API_TOKEN_CARGA del .env)
+          title: X-Token-Carga
+        description: Token de carga (API_TOKEN_CARGA del .env)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudienciaCargaRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Unauthorized
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaError'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /salud/vivo:
     get:
       tags:
@@ -760,6 +2109,115 @@ components:
       - hasta
       - valor
       title: AgregacionEstadistica
+    AltaEntidadRequest:
+      properties:
+        sede:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Sede
+          description: Ciudad
+        local:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Local
+        visitante:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Visitante
+        fecha:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$
+          - type: 'null'
+          title: Fecha
+          description: AAAA-MM-DD HH:MM:SS
+        arbitro:
+          $ref: '#/components/schemas/ArbitroCarga'
+      type: object
+      required:
+      - sede
+      - local
+      - visitante
+      - arbitro
+      title: AltaEntidadRequest
+    AltaPartidoRequest:
+      properties:
+        fecha:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          title: Fecha
+          description: AAAA-MM-DD
+        fase:
+          type: string
+          maxLength: 40
+          title: Fase
+          default: Fase de grupos
+        grupo:
+          anyOf:
+          - type: string
+            maxLength: 4
+          - type: 'null'
+          title: Grupo
+        sede:
+          $ref: '#/components/schemas/SedeCarga'
+        equipo_a:
+          $ref: '#/components/schemas/EquipoCarga'
+        equipo_b:
+          $ref: '#/components/schemas/EquipoCarga'
+      type: object
+      required:
+      - fecha
+      - sede
+      - equipo_a
+      - equipo_b
+      title: AltaPartidoRequest
+    ArbitroCarga:
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Nombre
+        nacionalidad:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Nacionalidad
+      type: object
+      required:
+      - nombre
+      - nacionalidad
+      title: ArbitroCarga
+    AudienciaCargaRequest:
+      properties:
+        puntos:
+          items:
+            $ref: '#/components/schemas/PuntoAudiencia'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Puntos
+      type: object
+      required:
+      - puntos
+      title: AudienciaCargaRequest
+    CacheCargaRequest:
+      properties:
+        contenido:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Contenido
+        ttl_s:
+          type: integer
+          maximum: 3600.0
+          minimum: 1.0
+          title: Ttl S
+          default: 60
+      type: object
+      required:
+      - contenido
+      title: CacheCargaRequest
     CachePartido:
       properties:
         partido_id:
@@ -879,6 +2337,61 @@ components:
       - estado
       - likes
       title: ComentarioCreado
+    ComentarioLote:
+      properties:
+        usuario_id:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Usuario Id
+        usuario_nombre:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Usuario Nombre
+        contenido:
+          type: string
+          maxLength: 280
+          minLength: 1
+          title: Contenido
+        clave_idempotencia:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Clave Idempotencia
+      type: object
+      required:
+      - usuario_id
+      - usuario_nombre
+      - contenido
+      - clave_idempotencia
+      title: ComentarioLote
+    ComentariosLoteRequest:
+      properties:
+        comentarios:
+          items:
+            $ref: '#/components/schemas/ComentarioLote'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Comentarios
+      type: object
+      required:
+      - comentarios
+      title: ComentariosLoteRequest
+    ConvocadosRequest:
+      properties:
+        jugadores:
+          items:
+            $ref: '#/components/schemas/JugadorConvocado'
+          type: array
+          maxItems: 120
+          minItems: 1
+          title: Jugadores
+      type: object
+      required:
+      - jugadores
+      title: ConvocadosRequest
     DetalleError:
       properties:
         tipo:
@@ -931,6 +2444,41 @@ components:
       - sede_mundial
       - ranking_fifa
       title: Equipo
+    EquipoCarga:
+      properties:
+        codigo:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Codigo
+        nombre:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Nombre
+        confederacion:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Confederacion
+      type: object
+      required:
+      - codigo
+      - nombre
+      title: EquipoCarga
+    EstadisticasCargaRequest:
+      properties:
+        puntos:
+          items:
+            $ref: '#/components/schemas/PuntoEstadisticaCarga'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Puntos
+      type: object
+      required:
+      - puntos
+      title: EstadisticasCargaRequest
     Evento:
       properties:
         codigo:
@@ -977,6 +2525,61 @@ components:
       - minuto
       - jugador
       title: EventoDetalle
+    EventoEntidadRequest:
+      properties:
+        tipo:
+          type: string
+          enum:
+          - Gol
+          - Amarilla
+          - Roja
+          - Sustitucion
+          title: Tipo
+        minuto:
+          type: integer
+          maximum: 130.0
+          minimum: 1.0
+          title: Minuto
+        jugador:
+          $ref: '#/components/schemas/JugadorIris'
+      type: object
+      required:
+      - tipo
+      - minuto
+      - jugador
+      title: EventoEntidadRequest
+    EventoGrafoRequest:
+      properties:
+        tipo:
+          type: string
+          enum:
+          - Gol
+          - Amarilla
+          - Roja
+          - Sustitucion
+          title: Tipo
+        minuto:
+          type: integer
+          maximum: 130.0
+          minimum: 1.0
+          title: Minuto
+        jugador_codigo:
+          type: string
+          pattern: ^[A-Z]{3}-\d{2}$
+          title: Jugador Codigo
+        sale_codigo:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}-\d{2}$
+          - type: 'null'
+          title: Sale Codigo
+          description: 'Solo en Sustitucion: el que sale'
+      type: object
+      required:
+      - tipo
+      - minuto
+      - jugador_codigo
+      title: EventoGrafoRequest
     HTTPValidationError:
       properties:
         detail:
@@ -986,6 +2589,59 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    IncrementoJugador:
+      properties:
+        jugador_id:
+          type: string
+          pattern: ^[A-Z]{3}-\d{2}$
+          title: Jugador Id
+        partidos_jugados:
+          type: integer
+          maximum: 50.0
+          minimum: -50.0
+          title: Partidos Jugados
+          default: 0
+        goles:
+          type: integer
+          maximum: 50.0
+          minimum: -50.0
+          title: Goles
+          default: 0
+        asistencias:
+          type: integer
+          maximum: 50.0
+          minimum: -50.0
+          title: Asistencias
+          default: 0
+        tarjetas_amarillas:
+          type: integer
+          maximum: 50.0
+          minimum: -50.0
+          title: Tarjetas Amarillas
+          default: 0
+        tarjetas_rojas:
+          type: integer
+          maximum: 50.0
+          minimum: -50.0
+          title: Tarjetas Rojas
+          default: 0
+      type: object
+      required:
+      - jugador_id
+      title: IncrementoJugador
+    IncrementosRequest:
+      properties:
+        incrementos:
+          items:
+            $ref: '#/components/schemas/IncrementoJugador'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Incrementos
+      type: object
+      required:
+      - incrementos
+      title: IncrementosRequest
     InvalidacionCacheResponse:
       properties:
         partido_id:
@@ -999,6 +2655,49 @@ components:
       - partido_id
       - habia_valor
       title: InvalidacionCacheResponse
+    JugadorConvocado:
+      properties:
+        codigo:
+          type: string
+          pattern: ^[A-Z]{3}-\d{2}$
+          title: Codigo
+          description: El mismo _id de MongoDB, p.ej. URU-09
+        nombre:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Nombre
+        apellido:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Apellido
+        dorsal:
+          type: integer
+          maximum: 99.0
+          minimum: 1.0
+          title: Dorsal
+        posicion:
+          type: string
+          enum:
+          - Arquero
+          - Defensor
+          - Mediocampista
+          - Delantero
+          title: Posicion
+        equipo:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Equipo
+      type: object
+      required:
+      - codigo
+      - nombre
+      - apellido
+      - dorsal
+      - posicion
+      - equipo
+      title: JugadorConvocado
     JugadorDetalle:
       properties:
         _id:
@@ -1044,6 +2743,37 @@ components:
       - dorsal
       - posicion
       title: JugadorDetalle
+    JugadorIris:
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Nombre
+        nacionalidad:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Nacionalidad
+        numero:
+          type: integer
+          maximum: 99.0
+          minimum: 1.0
+          title: Numero
+        posicion:
+          type: string
+          enum:
+          - Arquero
+          - Defensor
+          - Mediocampista
+          - Delantero
+          title: Posicion
+      type: object
+      required:
+      - nombre
+      - nacionalidad
+      - numero
+      - posicion
+      title: JugadorIris
     JugadorResumen:
       properties:
         _id:
@@ -1262,6 +2992,39 @@ components:
       - arbitro
       - eventos
       title: PartidoDetalleIris
+    PuntoAudiencia:
+      properties:
+        region:
+          type: string
+          enum:
+          - AMERICA_SUR
+          - AMERICA_CENTRAL
+          - AMERICA_NORTE
+          - CARIBE
+          - EUROPA_OESTE
+          - EUROPA_ESTE
+          - EUROPA_NORTE
+          - AFRICA_NORTE
+          - AFRICA_SUBSAHARIANA
+          - MEDIO_ORIENTE
+          - ASIA
+          - OCEANIA
+          title: Region
+        time:
+          type: string
+          title: Time
+          description: ISO 8601 en UTC
+        usuarios_conectados:
+          type: integer
+          maximum: 50000000.0
+          minimum: 0.0
+          title: Usuarios Conectados
+      type: object
+      required:
+      - region
+      - time
+      - usuarios_conectados
+      title: PuntoAudiencia
     PuntoEstadistica:
       properties:
         time:
@@ -1290,6 +3053,42 @@ components:
       - time
       - equipo_id
       title: PuntoEstadistica
+    PuntoEstadisticaCarga:
+      properties:
+        equipo_id:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Equipo Id
+        sede:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Sede
+        time:
+          type: string
+          title: Time
+          description: ISO 8601 en UTC, p.ej. 2030-06-14T23:01:00Z
+        posesion_pct:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          title: Posesion Pct
+        pases_completados:
+          type: integer
+          minimum: 0.0
+          title: Pases Completados
+        tiros:
+          type: integer
+          minimum: 0.0
+          title: Tiros
+      type: object
+      required:
+      - equipo_id
+      - sede
+      - time
+      - posesion_pct
+      - pases_completados
+      - tiros
+      title: PuntoEstadisticaCarga
     RespuestaError:
       properties:
         error:
@@ -1298,6 +3097,34 @@ components:
       required:
       - error
       title: RespuestaError
+    SedeCarga:
+      properties:
+        codigo:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Codigo
+        nombre:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Nombre
+        ciudad:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Ciudad
+        pais:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Pais
+      type: object
+      required:
+      - codigo
+      - nombre
+      - ciudad
+      - pais
+      title: SedeCarga
     Sesion:
       properties:
         usuario_id:
@@ -1330,6 +3157,52 @@ components:
       - rol
       - estado
       title: Sesion
+    SesionCargaRequest:
+      properties:
+        rol:
+          type: string
+          enum:
+          - fan
+          - admin
+          title: Rol
+        ttl_s:
+          type: integer
+          maximum: 86400.0
+          minimum: 60.0
+          title: Ttl S
+          default: 1800
+        token:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 16
+          - type: 'null'
+          title: Token
+          description: Se guarda solo su sha256
+      type: object
+      required:
+      - rol
+      title: SesionCargaRequest
+    UsuariosLoteRequest:
+      properties:
+        usuarios:
+          items:
+            type: string
+          type: array
+          maxItems: 20000
+          minItems: 1
+          title: Usuarios
+        rol:
+          type: string
+          enum:
+          - fan
+          - admin
+          title: Rol
+          default: fan
+      type: object
+      required:
+      - usuarios
+      title: UsuariosLoteRequest
     ValidationError:
       properties:
         loc:
@@ -1383,3 +3256,14 @@ components:
       - hasta
       - items
       title: VentanaEstadisticas
+    VerificarSesionRequest:
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Token
+      type: object
+      required:
+      - token
+      title: VerificarSesionRequest
