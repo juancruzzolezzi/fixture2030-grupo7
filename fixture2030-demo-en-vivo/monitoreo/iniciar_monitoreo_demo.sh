@@ -18,7 +18,7 @@ for _ in $(seq 1 30); do
   if curl -fs -m 3 http://127.0.0.1:9090/-/healthy >/dev/null && curl -fs -m 3 "http://127.0.0.1:$PUERTO/api/health" >/dev/null; then
     echo "Prometheus: http://localhost:9090/targets"
     echo "Grafana:    http://localhost:$PUERTO/d/fixture2030"
-    echo "Demo:       python servidor.py --grafana http://127.0.0.1:$PUERTO   (3001 es el valor por defecto)"
+    echo "Demo:       py servidor.py --grafana http://127.0.0.1:$PUERTO   (3001 es el valor por defecto)"
     exit 0
   fi
   sleep 2

@@ -3,8 +3,9 @@
 #  - puerto del host configurable (3001 por defecto): en la notebook del grupo el 3000
 #    lo usa un Grafana instalado en Windows como servicio, ajeno al proyecto;
 #  - solo escucha en 127.0.0.1;
-#  - permite embeber paneles en la pagina de la demo (allow_embedding) y verlos sin
-#    login con rol Viewer (anonimo, solo lectura). Para editar, entrar como admin.
+#  - el tablero se ve sin login, con rol Viewer (anonimo, solo lectura), desde el enlace
+#    "Grafana" de la demo. Para editar, entrar como admin. (allow_embedding permite
+#    ademas mostrar sus paneles dentro de otra pagina.)
 services:
   grafana:
     ports: !override

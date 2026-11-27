@@ -14,9 +14,9 @@ cd ../fixture2030-hito-13-monitoreo && bash scripts/iniciar_monitoreo.sh
 
 Pestañas: Grafana, Prometheus `/targets`, Swagger (`http://localhost:8000/docs`), `defensa/presentacion.html`.
 
-**Alternativa visual a los `curl`**: `fixture2030-demo-en-vivo/` (`python servidor.py` → `http://localhost:8080`).
-Corre estos mismos flujos (y la falla de Redis) desde una página, con la base, el status esperado y la
-consulta de cada paso a la vista. Ver su README.
+**Demo visual**: `fixture2030-demo-en-vivo/` (`py servidor.py` → `http://localhost:8080`). Una sola pantalla
+que simula un partido con volumen de Mundial y muestra, por base, lo que se escribe y lo que la API lee de
+vuelta, más la salud, las métricas y los endpoints usados. Ver su README.
 Las mismas requests están en Postman: `fixture2030-hito-10-api-integrada/postman/fixture2030_collection.json`.
 
 ## Flujo 1: comentarios y por qué Cassandra (2 min)
