@@ -66,7 +66,8 @@ function armarDemo(sec, partidos) {
       punto: h("i", { class: "demo-punto" }), lee: h("div", { class: "demo-lee" }, "Esperando la simulación…"),
       metrica: h("div", { class: "demo-metrica" }, "Prometheus: —") };
     t.el = h("article", { class: "demo-base", style: `--base:${BASES[b].color}` },
-      h("div", { class: "demo-base-cab" }, etiquetaBase(b), t.punto),
+      h("div", { class: "demo-base-cab" }, etiquetaBase(b), h("span", { class: "cab-der" },
+        h("button", { class: "boton-ver", onclick: () => abrirDatos(b, contextoDatos), title: "Ver lo que guardó esta base" }, "Ver datos"), t.punto)),
       h("h3", {}, titulo), h("p", { class: "demo-sub" }, sub),
       h("div", { class: "demo-cifra" }, t.filas, h("span", {}, " filas escritas"), t.porSeg),
       h("div", { class: "demo-ahora" }, h("span", {}, "Endpoint: "), t.ahora), t.lee, t.metrica);
@@ -78,10 +79,11 @@ function armarDemo(sec, partidos) {
   const salud = h("div", { class: "demo-panel" }, h("h3", {}, "Salud y métricas del sistema"), h("p", { class: "explica" }, "Consultando Prometheus…"));
   const endpoints = h("div", { class: "demo-panel" }, h("h3", {}, "Endpoints usados en la simulación"), h("p", { class: "explica" }, "Aparecen cuando arranca el partido."));
 
-  sec.replaceChildren(cabecera, grilla, h("div", { class: "demo-abajo" }, salud, endpoints),
-    h("p", { class: "demo-pie" }, "Todo pasa por la API del Hito 10: cada escritura es un endpoint que termina en una sola base."));
+  sec.replaceChildren(cabecera, grilla, h("div", { class: "demo-abajo" }, salud, endpoints));
 
   const elegido = () => partidos.find((p) => p.codigo === selPartido.value);
+  // Para la ventana "Ver datos": el partido en pantalla y el ultimo estado del simulador.
+  const contextoDatos = () => ({ partido: estado.st?.partido || elegido(), st: estado.st });
   const pintarNombres = () => {
     const p = estado.st?.partido || elegido();
     nombreA.textContent = p.local_nombre; nombreB.textContent = p.visitante_nombre;

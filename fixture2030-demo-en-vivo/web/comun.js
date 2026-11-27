@@ -198,25 +198,9 @@ async function salirAdmin() {
   await actualizarAdmin();
 }
 
-// --- Barra de arriba: salud de las bases (cada 5 s), enlaces y tamano de letra -----------------
+// --- Barra de arriba: enlaces y tamano de letra -----------------
 
 (function barra() {
-  const orden = ["mongodb", "neo4j", "cassandra", "redis", "influxdb", "iris"];
-  const salud = document.querySelector("#salud");
-  const pildoras = { api: salud.querySelector('[data-base="api"]') };
-  for (const b of orden) { pildoras[b] = h("span", { class: "pildora", "data-base": b }, h("i"), BASES[b].nombre); salud.append(pildoras[b]); }
-  async function revisar() {
-    const r = await leer("/salud?forzar=true");
-    pildoras.api.dataset.estado = r.status === 200 ? "up" : "down";
-    for (const b of orden) {
-      const d = r.json?.dependencias?.[b];
-      pildoras[b].dataset.estado = d ? d.estado : "";
-      pildoras[b].title = d ? `${BASES[b].nombre}: ${d.estado} (${fmtMs(d.ms)})` : "sin datos (¿la API está levantada?)";
-    }
-  }
-  revisar();
-  setInterval(revisar, 5000);
-
   let tam = Number(localStorage.getItem("tam-letra")) || 16;
   const aplicar = () => { document.documentElement.style.fontSize = tam + "px"; localStorage.setItem("tam-letra", tam); };
   document.querySelector("#letra-mas").onclick = () => { tam = Math.min(24, tam + 1); aplicar(); };

@@ -24,6 +24,18 @@ Pensada para proyectar: entra completa en 1280×720 (con **F11**, pantalla compl
 - **Abajo**: **salud y métricas del sistema** (bases arriba, requests/s, p95 de la API, errores) y los
   **endpoints usados** en la simulación, con una línea de para qué sirve cada uno.
 
+Cada base tiene un botón **Ver datos** que abre una ventana con lo que guardó, para cualquier persona
+y con la forma de su modelo (todo leído por la API, se actualiza solo cada 3 s):
+
+| Base | Cómo se ve |
+|---|---|
+| Cassandra | **Columnas**: una partición por bloque de 5 minutos (se elige cuál), con la clave de partición arriba y las filas ordenadas por hora |
+| Neo4j | **Grafo**: el partido en el centro, cada jugada conectada al jugador que la hizo, y cada jugador a su equipo |
+| InfluxDB | **Serie de tiempo**: la posesión minuto a minuto de los dos equipos, pases, tiros y personas conectadas por región |
+| Redis | **Clave → valor**: la caché del marcador y las sesiones de los últimos hinchas, con su vencimiento |
+| IRIS | **Objeto**: el Partido con su árbitro y sus eventos como objetos hijos, y la máquina de estados |
+| MongoDB | **Documentos**: los dos equipos y los goleadores, con sus estadísticas adentro |
+
 Arriba a la derecha: Swagger, Grafana y Prometheus (enlaces), tamaño de letra (A− / A+) y el ingreso
 de admin, necesario para simular.
 
@@ -104,6 +116,7 @@ masivo.py          el volumen: hinchas de LATAM, tasa de comentarios, estadistic
 monitoreo/         override de Grafana y script para levantar el monitoreo del Hito 13
 web/index.html     la pagina
 web/demo.js        la pantalla
+web/datos.js       las ventanas "Ver datos" (una vista por modelo)
 web/comun.js       utilidades, barra de arriba, login de admin y la descripcion de cada endpoint
 web/estilos.css    estilos (misma paleta que defensa/presentacion.html)
 web/fuentes.css    fuentes embebidas (funciona sin internet)

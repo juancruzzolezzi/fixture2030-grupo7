@@ -596,6 +596,7 @@ class Simulador:
             v["historial"].append({"minuto": minuto, "momento": momento, "objetivo": v["objetivo_s"], "logrado": v["logrado_s"],
                                    "escritos": escritos, "ms": round(segundos * 1000)})
             v["hincha_ejemplo"] = filas[0]["usuario_id"]
+            v["hinchas_recientes"] = lista[:6]  # para mostrar algunas sesiones de Redis
             self.bloques[b] = self.bloques.get(b, 0) + escritos
 
     # --- El partido ---
